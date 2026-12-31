@@ -32,8 +32,25 @@ jobs:
       - name: Show Flutter toolchain
         run: flutter --version
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
+      - run: flutter analyze
       - run: flutter test
+      - name: Validate optional public Supabase build variables
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ -z "$SUPABASE_URL" && -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
+            echo "::notice::Supabase build variables are absent; the dashboard will use its synthetic demo dataset."
+            exit 0
+          fi
+          if [[ "$SUPABASE_URL" != "https://uciixhxyosxnrqcoiwal.supabase.co" ]]; then
+            echo "::error::Set SUPABASE_URL to the SwiftShip project URL, or unset both Supabase build variables for demo mode."
+            exit 1
+          fi
+          if [[ "$SUPABASE_PUBLISHABLE_KEY" != sb_publishable_* ]]; then
+            echo "::error::Set SUPABASE_PUBLISHABLE_KEY to the project's publishable key, or unset both variables for demo mode."
+            exit 1
+          fi
       - name: Build Flutter Web
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
