@@ -1,37 +1,45 @@
 # SwiftShip Control Center
 
-SwiftShip Control Center is the planned public Flutter Web workspace for logistics operations reconciliation. It will connect ERP orders, carrier tracking events, and billing records so teams can investigate delivery and billing exceptions.
+Flutter Web dashboard for the SwiftShip forward-deployed engineer assignment. It provides a public, login-free overview and a reproducible synthetic dataset for the three source systems: ERP orders, carrier tracking, and invoices.
 
-## Technology
+## Run locally
 
-- Flutter Web and Dart with Material 3
-- Riverpod for application state and `go_router` for deep-linkable navigation
-- Supabase hosted PostgreSQL for persisted records and server-side reconciliation results
-- Vercel for static web hosting
+Install Flutter 3.38 or newer. In PowerShell:
 
-## Project structure
-
-The codebase uses a feature-first, layered layout. Shared app setup lives in `lib/app`, `lib/config`, and `lib/core`. Feature-specific data, domain, providers, and presentation code live under `lib/features`. Database foundations and architecture notes live in `supabase/` and [ARCHITECTURE.md](ARCHITECTURE.md).
-
-## Development setup
-
-Install a current stable Flutter SDK with Dart 3.12 or newer, then from this directory run:
-
-```sh
+```powershell
 flutter pub get
-flutter run -d chrome --dart-define-from-file=.env
+$cfg = Get-Content .env | ConvertFrom-StringData
+flutter run -d chrome "--dart-define=SUPABASE_URL=$($cfg.SUPABASE_URL)" "--dart-define=SUPABASE_PUBLISHABLE_KEY=$($cfg.SUPABASE_PUBLISHABLE_KEY)"
 ```
 
-For a web build, run:
+The public publishable key is the only Supabase key allowed in the browser. `.env` is ignored by Git. If the reporting function is unavailable, the dashboard labels and shows deterministic synthetic demo metrics instead of a blank page.
 
-```sh
-flutter build web --release --dart-define-from-file=.env
+## Prepare the Supabase demo
+
+In the Supabase SQL Editor, run these files in order:
+
+1. `supabase/schema.sql`
+2. `supabase/seed_demo.sql`
+3. `supabase/functions.sql`
+
+The seed is safe to run again. It creates 60 orders, 240 tracking events, 60 invoices, and four retained quarantine examples. The reporting RPC calculates all financial figures in PostgreSQL and is scoped to the synthetic `SwiftShip Demo` tenant. Base tables remain denied to anonymous users; the read-only dashboard RPC is granted to `anon` and returns only the sample reporting contract.
+
+This SQL is checked into the repository but has not been applied to the connected production Supabase project. Its current anonymous table access is denied. The dashboard will use its clearly labeled local sample until the SQL has been applied and the RPC is reachable.
+
+## Verification
+
+```powershell
+flutter analyze
+flutter test
+flutter build web --release
 ```
 
-Flutter Web configuration is compiled into the public client bundle. Use only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` here. Never put a service-role or secret key in Flutter or Vercel build variables. See [.env.example](.env.example) and the environment section in [ARCHITECTURE.md](ARCHITECTURE.md).
+Pushing to `main` runs the GitHub Pages workflow in `.github/workflows/deploy-pages.yml`. The intended public URL is `https://himanshusnk.github.io/SwiftShip/`; GitHub must allow Pages deployments from Actions. The hosted site uses the synthetic fallback unless the public Supabase URL and publishable key are configured as repository Actions variables and the SQL files above have been applied.
 
-## Current implementation status
+The handover, sample root causes, email templates, runbook, and 30-day measures are in [CUSTOMER_HANDOVER.md](CUSTOMER_HANDOVER.md). [ARCHITECTURE.md](ARCHITECTURE.md) documents the app structure and security boundary.
 
-The application shell, responsive navigation, persistent light/dark/system theme selection, typed overview data contract, overview KPI and analytics layout, loading/error/empty states, and module-specific backend boundaries are implemented. Data ingestion supports local CSV/JSON validation and preview; no file is sent to a server. `overview_dashboard()` must still be deployed in Supabase; no data is fabricated when it is absent. Feature workflows, reconciliation rules, approved public reporting policies, ingestion writes, and production diagnosis/audit contracts remain unimplemented. Flutter's standard web, Android, and Windows scaffolds are present.
+## Assignment scope and limits
 
-Verification completed with `flutter pub get`, `flutter analyze`, `flutter test`, and `flutter build web --release`. The final test and Web build ran from a clean temporary copy after OneDrive held a generated test-assets directory open in the repository workspace.
+Implemented here: the responsive dashboard shell, light/dark/system themes, a deterministic sample reconciliation summary, source-file CSV/JSON preview, an idempotent normalized SQL seed, quarantine sample rows, and a read-only dashboard reporting function.
+
+Still needed before using real customer data: authenticated ingestion endpoints, audited disposition actions, reviewed carrier contract and FX data, monitoring/backups, and applying the SQL to Supabase. The assignment dashboard shows synthetic values until the reporting function is reachable. Do not treat synthetic exposure figures as SwiftShip's measured monthly loss. No Android APK is required by the assignment brief.

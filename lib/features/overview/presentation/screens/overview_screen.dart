@@ -8,11 +8,21 @@ import '../../../../shared/widgets/empty_state.dart';
 import '../../domain/dashboard_summary.dart';
 import '../../providers/overview_providers.dart';
 
-class OverviewScreen extends ConsumerWidget {
+class OverviewScreen extends ConsumerStatefulWidget {
   const OverviewScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OverviewScreen> createState() => _OverviewScreenState();
+}
+
+class _OverviewScreenState extends ConsumerState<OverviewScreen> {
+  String? _carrierFilter;
+  String? _tierFilter;
+  String? _exceptionFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     final summary = ref.watch(overviewDashboardProvider);
 
     return SingleChildScrollView(
@@ -57,7 +67,36 @@ class OverviewScreen extends ConsumerWidget {
               summary.when(
                 loading: () => const _DataNotice.loading(),
                 error: (error, stackTrace) => const _DataNotice.unavailable(),
-                data: (_) => const SizedBox.shrink(),
+                data: (data) => data.isDemoData
+                    ? const _DataNotice.demo()
+                    : const SizedBox.shrink(),
+              ),
+              summary.when(
+                loading: () => const SizedBox.shrink(),
+                error: (error, stackTrace) => const SizedBox.shrink(),
+                data: (data) => Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: _DashboardFilters(
+                    carriers: data.carrierExposure
+                        .map((value) => value.label)
+                        .toList(growable: false),
+                    tiers: data.slaByTier
+                        .map((value) => value.label)
+                        .toList(growable: false),
+                    categories: data.exceptionExposure
+                        .map((value) => value.label)
+                        .toList(growable: false),
+                    carrier: _carrierFilter,
+                    tier: _tierFilter,
+                    category: _exceptionFilter,
+                    onCarrierChanged: (value) =>
+                        setState(() => _carrierFilter = value),
+                    onTierChanged: (value) =>
+                        setState(() => _tierFilter = value),
+                    onCategoryChanged: (value) =>
+                        setState(() => _exceptionFilter = value),
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               summary.when(
@@ -85,7 +124,13 @@ class OverviewScreen extends ConsumerWidget {
                     title: 'Financial exposure by exception type',
                     subtitle: 'Calculated and returned by PostgreSQL',
                     child: _AmountBreakdown(
-                      values: data.exceptionExposure,
+                      values: data.exceptionExposure
+                          .where(
+                            (value) =>
+                                _exceptionFilter == null ||
+                                value.label == _exceptionFilter,
+                          )
+                          .toList(growable: false),
                       currencyCode: data.currencyCode,
                     ),
                   ),
@@ -93,7 +138,13 @@ class OverviewScreen extends ConsumerWidget {
                     title: 'Carrier performance',
                     subtitle: 'Exposure returned by carrier',
                     child: _AmountBreakdown(
-                      values: data.carrierExposure,
+                      values: data.carrierExposure
+                          .where(
+                            (value) =>
+                                _carrierFilter == null ||
+                                value.label == _carrierFilter,
+                          )
+                          .toList(growable: false),
                       currencyCode: data.currencyCode,
                     ),
                   ),
@@ -118,7 +169,15 @@ class OverviewScreen extends ConsumerWidget {
                   left: _DataCard(
                     title: 'SLA performance by customer tier',
                     subtitle: 'Breach rate supplied by PostgreSQL',
-                    child: _RateBreakdown(values: data.slaByTier),
+                    child: _RateBreakdown(
+                      values: data.slaByTier
+                          .where(
+                            (value) =>
+                                _tierFilter == null ||
+                                value.label == _tierFilter,
+                          )
+                          .toList(growable: false),
+                    ),
                   ),
                   right: _DataCard(
                     title: 'Top improvement opportunities',
@@ -142,7 +201,15 @@ class OverviewScreen extends ConsumerWidget {
                   title: 'Critical exceptions',
                   subtitle: 'Recent high-priority items returned by PostgreSQL',
                   child: _CriticalExceptionList(
-                    values: data.criticalExceptions,
+                    values: data.criticalExceptions
+                        .where(
+                          (value) =>
+                              (_carrierFilter == null ||
+                                  value.carrier == _carrierFilter) &&
+                              (_exceptionFilter == null ||
+                                  value.category == _exceptionFilter),
+                        )
+                        .toList(growable: false),
                     currencyCode: data.currencyCode,
                   ),
                 ),
@@ -166,11 +233,92 @@ class OverviewScreen extends ConsumerWidget {
   }
 }
 
+class _DashboardFilters extends StatelessWidget {
+  const _DashboardFilters({
+    required this.carriers,
+    required this.tiers,
+    required this.categories,
+    required this.carrier,
+    required this.tier,
+    required this.category,
+    required this.onCarrierChanged,
+    required this.onTierChanged,
+    required this.onCategoryChanged,
+  });
+
+  final List<String> carriers;
+  final List<String> tiers;
+  final List<String> categories;
+  final String? carrier;
+  final String? tier;
+  final String? category;
+  final ValueChanged<String?> onCarrierChanged;
+  final ValueChanged<String?> onTierChanged;
+  final ValueChanged<String?> onCategoryChanged;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        children: [
+          _filterDropdown(
+            'Carrier',
+            carrier,
+            carriers,
+            'All carriers',
+            onCarrierChanged,
+          ),
+          _filterDropdown(
+            'Customer tier',
+            tier,
+            tiers,
+            'All tiers',
+            onTierChanged,
+          ),
+          _filterDropdown(
+            'Exception type',
+            category,
+            categories,
+            'All exceptions',
+            onCategoryChanged,
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _filterDropdown(
+    String label,
+    String? selected,
+    List<String> options,
+    String allLabel,
+    ValueChanged<String?> onChanged,
+  ) => SizedBox(
+    width: 210,
+    child: DropdownButtonFormField<String?>(
+      initialValue: selected,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label, isDense: true),
+      items: [
+        DropdownMenuItem<String?>(value: null, child: Text(allLabel)),
+        for (final option in options)
+          DropdownMenuItem<String?>(value: option, child: Text(option)),
+      ],
+      onChanged: onChanged,
+    ),
+  );
+}
+
 class _DataNotice extends StatelessWidget {
-  const _DataNotice.loading() : loading = true;
-  const _DataNotice.unavailable() : loading = false;
+  const _DataNotice.loading() : loading = true, demo = false;
+  const _DataNotice.unavailable() : loading = false, demo = false;
+  const _DataNotice.demo() : loading = false, demo = true;
 
   final bool loading;
+  final bool demo;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -204,6 +352,8 @@ class _DataNotice extends StatelessWidget {
           child: Text(
             loading
                 ? 'Loading the database reporting summary…'
+                : demo
+                ? 'Showing deterministic assignment demo data: 60 orders, 240 tracking events, 60 invoices, and 4 quarantined source rows. Live Supabase reporting is not available yet.'
                 : 'No authorized dashboard data is available. Check Supabase configuration, the overview_dashboard RPC, and its anonymous read policy.',
             style: Theme.of(
               context,
@@ -648,55 +798,167 @@ class _CriticalExceptionList extends StatelessWidget {
     if (values.isEmpty) return const _ChartUnavailable();
     return Column(
       children: [
-        for (final exception in values.take(5))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.error_outline,
-                  color: AppPalette.of(context).critical,
-                  size: 18,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        exception.category,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+        for (final exception in values)
+          InkWell(
+            borderRadius: BorderRadius.circular(7),
+            onTap: () => _showExceptionRecords(context, exception),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    color: AppPalette.of(context).critical,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          exception.category,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
-                      ),
-                      Text(
-                        [
-                          if (exception.orderId != null)
-                            'Order ${exception.orderId}',
-                          if (exception.carrier != null) exception.carrier!,
-                        ].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+                        Text(
+                          [
+                            if (exception.orderId != null)
+                              'Order ${exception.orderId}',
+                            if (exception.carrier != null) exception.carrier!,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                _StateChip(status: exception.status),
-                const SizedBox(width: 16),
-                Text(
-                  _money(exception.financialImpact, currencyCode),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppPalette.of(context).text,
+                  const SizedBox(width: 12),
+                  _StateChip(status: exception.status),
+                  const SizedBox(width: 16),
+                  Text(
+                    _money(exception.financialImpact, currencyCode),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppPalette.of(context).text,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
       ],
+    );
+  }
+}
+
+Future<void> _showExceptionRecords(
+  BuildContext context,
+  CriticalExceptionSummary exception,
+) => showDialog<void>(
+  context: context,
+  builder: (context) {
+    final records = exception.recordDetails;
+    return AlertDialog(
+      title: Text(
+        '${exception.category}: ${exception.orderId ?? exception.exceptionId}',
+      ),
+      content: SizedBox(
+        width: 680,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Calculated exposure: ${_money(exception.financialImpact, 'USD')}',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SizedBox(
+                    width: 205,
+                    child: _ExceptionSourceCard(
+                      title: 'ERP order',
+                      values: records['erp'],
+                    ),
+                  ),
+                  SizedBox(
+                    width: 205,
+                    child: _ExceptionSourceCard(
+                      title: 'Carrier tracking',
+                      values: records['tracking'],
+                    ),
+                  ),
+                  SizedBox(
+                    width: 205,
+                    child: _ExceptionSourceCard(
+                      title: 'Invoice',
+                      values: records['invoice'],
+                    ),
+                  ),
+                  SizedBox(
+                    width: 205,
+                    child: _ExceptionSourceCard(
+                      title: 'Quarantined source row',
+                      values: records['source_record'],
+                    ),
+                  ),
+                ],
+              ),
+              if (records.isEmpty)
+                const Text(
+                  'Source record details are unavailable for this row.',
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  },
+);
+
+class _ExceptionSourceCard extends StatelessWidget {
+  const _ExceptionSourceCard({required this.title, required this.values});
+
+  final String title;
+  final Object? values;
+
+  @override
+  Widget build(BuildContext context) {
+    final record = values;
+    if (record is! Map || record.isEmpty) return const SizedBox.shrink();
+    final entries = Map<String, dynamic>.from(record).entries;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
+            for (final entry in entries)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(
+                  '${entry.key.replaceAll('_', ' ')}: ${entry.value}',
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

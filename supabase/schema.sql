@@ -28,8 +28,12 @@ create table public.erp_orders (
   ordered_at timestamptz,
   promised_delivery_at timestamptz,
   destination_region text,
+  customer_tier text not null default 'Standard'
+    check (customer_tier in ('Enterprise', 'Standard')),
   currency_code text not null check (currency_code ~ '^[A-Z]{3}$'),
   declared_amount numeric(18, 4) check (declared_amount is null or declared_amount >= 0),
+  contracted_shipping_amount numeric(18, 4) not null default 0
+    check (contracted_shipping_amount >= 0),
   source_updated_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

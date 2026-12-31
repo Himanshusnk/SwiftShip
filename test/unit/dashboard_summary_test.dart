@@ -1,7 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swiftship_control_center/features/overview/data/demo_operational_dataset.dart';
 import 'package:swiftship_control_center/features/overview/domain/dashboard_summary.dart';
 
 void main() {
+  test('demo records and calculated risk match the seed specification', () {
+    final summary = DemoOperationalDataset.summary;
+
+    expect(DemoOperationalDataset.orderCount, 60);
+    expect(DemoOperationalDataset.trackingEventCount, 240);
+    expect(DemoOperationalDataset.invoiceCount, 60);
+    expect(summary.quarantinedRecords, 4);
+    expect(summary.slaBreachRate, 100);
+    expect(summary.billingOvercharges, 200);
+    expect(summary.totalExposure, 2200);
+    expect(summary.isDemoData, isTrue);
+  });
+
   group('DashboardSummary.fromJson', () {
     test('maps database metrics and breakdowns without recalculating them', () {
       final summary = DashboardSummary.fromJson({

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swiftship_control_center/app/app.dart';
+import 'package:swiftship_control_center/features/overview/data/demo_operational_dataset.dart';
+import 'package:swiftship_control_center/features/overview/providers/overview_providers.dart';
 
 void main() {
   testWidgets('overview shell renders its module and KPI structure', (
@@ -45,4 +47,44 @@ void main() {
     final pageContext = tester.element(find.text('Operational overview'));
     expect(Theme.of(pageContext).brightness, Brightness.dark);
   });
+
+  testWidgets(
+    'dashboard filters are available and exceptions open source records',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            overviewDashboardProvider.overrideWith(
+              (ref) async => DemoOperationalDataset.summary,
+            ),
+          ],
+          child: const SwiftShipApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Carrier'), findsOneWidget);
+      expect(find.text('Customer tier'), findsOneWidget);
+      expect(find.text('Exception type'), findsOneWidget);
+
+      final firstOrder =
+          DemoOperationalDataset.summary.criticalExceptions.first.orderId!;
+      await tester.scrollUntilVisible(
+        find.textContaining(firstOrder).first,
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.textContaining(firstOrder).first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('ERP order'), findsOneWidget);
+      expect(find.text('Carrier tracking'), findsOneWidget);
+      expect(find.text('Invoice'), findsOneWidget);
+    },
+  );
 }

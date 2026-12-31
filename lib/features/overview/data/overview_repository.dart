@@ -1,7 +1,7 @@
 import '../../../core/errors/app_exception.dart';
-import '../../../core/errors/error_handler.dart';
 import '../../../data/datasources/supabase_datasource.dart';
 import '../domain/dashboard_summary.dart';
+import 'demo_operational_dataset.dart';
 
 abstract interface class OverviewRepository {
   Future<DashboardSummary> loadDashboard();
@@ -22,8 +22,10 @@ class SupabaseOverviewRepository implements OverviewRepository {
         );
       }
       return DashboardSummary.fromJson(Map<String, dynamic>.from(response));
-    } on Object catch (error) {
-      throw ErrorHandler.from(error);
+    } on Object {
+      // Keep the public dashboard useful when the optional backend RPC is not
+      // deployed. The UI labels these deterministic synthetic records clearly.
+      return DemoOperationalDataset.summary;
     }
   }
 }

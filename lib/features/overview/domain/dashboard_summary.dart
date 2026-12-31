@@ -13,6 +13,7 @@ class DashboardSummary {
     required this.opportunities,
     required this.criticalExceptions,
     required this.asOf,
+    this.isDemoData = false,
   });
 
   final String? currencyCode;
@@ -26,6 +27,7 @@ class DashboardSummary {
   final List<ImprovementOpportunity> opportunities;
   final List<CriticalExceptionSummary> criticalExceptions;
   final DateTime? asOf;
+  final bool isDemoData;
 
   factory DashboardSummary.fromJson(Map<String, dynamic> json) {
     return DashboardSummary(
@@ -50,6 +52,7 @@ class DashboardSummary {
         json['critical_exceptions'],
       ).map(CriticalExceptionSummary.fromJson).toList(growable: false),
       asOf: DateTime.tryParse(_string(json['as_of']) ?? ''),
+      isDemoData: false,
     );
   }
 }
@@ -122,6 +125,7 @@ class CriticalExceptionSummary {
     required this.status,
     required this.financialImpact,
     required this.createdAt,
+    this.recordDetails = const {},
   });
 
   final String exceptionId;
@@ -131,6 +135,7 @@ class CriticalExceptionSummary {
   final String status;
   final num? financialImpact;
   final DateTime? createdAt;
+  final Map<String, dynamic> recordDetails;
 
   factory CriticalExceptionSummary.fromJson(Map<String, dynamic> json) =>
       CriticalExceptionSummary(
@@ -141,6 +146,7 @@ class CriticalExceptionSummary {
         status: _string(json['status']) ?? 'open',
         financialImpact: _number(json['financial_impact']),
         createdAt: DateTime.tryParse(_string(json['created_at']) ?? ''),
+        recordDetails: _object(json['record_details']),
       );
 }
 
@@ -166,3 +172,6 @@ String? _string(Object? value) => value is String ? value : null;
 num? _number(Object? value) => value is num ? value : num.tryParse('$value');
 
 int? _integer(Object? value) => value is int ? value : int.tryParse('$value');
+
+Map<String, dynamic> _object(Object? value) =>
+    value is Map ? Map<String, dynamic>.from(value) : const {};
