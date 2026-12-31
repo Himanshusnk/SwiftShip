@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/router.dart';
+import '../../core/theme/app_colors.dart';
+
+class AppSidebar extends StatelessWidget {
+  const AppSidebar({required this.location, super.key});
+
+  final String location;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 248,
+    color: AppPalette.of(context).sidebar,
+    child: SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 22, 18, 28),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.local_shipping_outlined,
+                  color: AppPalette.of(context).sidebarText,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'SwiftShip\nControl Center',
+                    style: TextStyle(
+                      color: AppPalette.of(context).sidebarText,
+                      fontWeight: FontWeight.w700,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final module in AppModule.values.where(
+            (module) => module != AppModule.settings,
+          ))
+            _SidebarItem(
+              module: module,
+              selected: location == module.path,
+              onTap: () => context.go(module.path),
+            ),
+          const Spacer(),
+          _SidebarItem(
+            module: AppModule.settings,
+            selected: location == AppModule.settings.path,
+            onTap: () => context.go(AppModule.settings.path),
+          ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Text(
+              'OPERATIONS WORKSPACE',
+              style: TextStyle(
+                color: AppPalette.of(context).sidebarMuted,
+                fontSize: 10,
+                letterSpacing: 1.1,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.module,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppModule module;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+    child: Material(
+      color: Colors.transparent,
+      child: ListTile(
+        dense: true,
+        selected: selected,
+        selectedTileColor: AppPalette.of(context).sidebarSelected,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        leading: Icon(module.icon, size: 19),
+        title: Text(module.label, style: const TextStyle(fontSize: 13)),
+        textColor: AppPalette.of(context).sidebarMuted,
+        iconColor: AppPalette.of(context).sidebarMuted,
+        selectedColor: AppPalette.of(context).sidebarText,
+        onTap: onTap,
+      ),
+    ),
+  );
+}

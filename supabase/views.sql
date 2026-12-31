@@ -1,0 +1,4 @@
+-- Architecture phase: no public data views yet.
+-- Future public dashboard views must return only reviewed aggregate, non-sensitive
+-- data, use security_invoker = true where supported, and have explicit grants.
+-- Never expose raw ingestion payloads, customer references, invoices, or audit rows.
