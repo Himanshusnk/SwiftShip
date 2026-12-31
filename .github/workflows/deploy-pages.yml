@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -21,13 +22,15 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
+      - uses: actions/checkout@v6
+      # Pages must be enabled in repository settings. configure-pages cannot
+      # create the site with the workflow's built-in GITHUB_TOKEN.
+      - uses: actions/configure-pages@v6
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Show Flutter toolchain
+        run: flutter --version
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -39,8 +42,8 @@ jobs:
           flutter build web --release --base-href /SwiftShip/
           --dart-define=SUPABASE_URL="$SUPABASE_URL"
           --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: build/web
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
