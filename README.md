@@ -12,11 +12,11 @@ $cfg = Get-Content .env | ConvertFrom-StringData
 flutter run -d chrome "--dart-define=SUPABASE_URL=$($cfg.SUPABASE_URL)" "--dart-define=SUPABASE_PUBLISHABLE_KEY=$($cfg.SUPABASE_PUBLISHABLE_KEY)"
 ```
 
-The public publishable key is the only Supabase key allowed in the browser. `.env` is ignored by Git. If the reporting function is unavailable, the dashboard labels and shows deterministic synthetic demo metrics instead of a blank page.
+The public publishable key is the only Supabase key allowed in the browser. `.env` is ignored by Git. A build without Supabase configuration uses labeled local demo metrics; backend errors from a configured client are shown instead of being silently replaced with sample values.
 
 ## Prepare the Supabase demo
 
-In the Supabase SQL Editor, run these files in order:
+For a new project, apply the migrations in `supabase/migrations/`, then run these files in order:
 
 1. `supabase/schema.sql`
 2. `supabase/seed_demo.sql`
@@ -24,7 +24,7 @@ In the Supabase SQL Editor, run these files in order:
 
 The seed is safe to run again. It creates 60 orders, 240 tracking events, 60 invoices, and four retained quarantine examples. The reporting RPC calculates all financial figures in PostgreSQL and is scoped to the synthetic `SwiftShip Demo` tenant. Base tables remain denied to anonymous users; the read-only dashboard RPC is granted to `anon` and returns only the sample reporting contract.
 
-This SQL is checked into the repository but has not been applied to the connected production Supabase project. Its current anonymous table access is denied. The dashboard will use its clearly labeled local sample until the SQL has been applied and the RPC is reachable.
+The connected project `uciixhxyosxnrqcoiwal` has the schema, demo seed, and dashboard RPC applied. All operational tables keep RLS enabled and deny anonymous table access; the read-only RPC is granted to `anon` and returns the synthetic dashboard contract. The live demo seed is idempotent.
 
 ## Verification
 
@@ -42,4 +42,4 @@ The handover, sample root causes, email templates, runbook, and 30-day measures 
 
 Implemented here: the responsive dashboard shell, light/dark/system themes, a deterministic sample reconciliation summary, source-file CSV/JSON preview, an idempotent normalized SQL seed, quarantine sample rows, and a read-only dashboard reporting function.
 
-Still needed before using real customer data: authenticated ingestion endpoints, audited disposition actions, reviewed carrier contract and FX data, monitoring/backups, and applying the SQL to Supabase. The assignment dashboard shows synthetic values until the reporting function is reachable. Do not treat synthetic exposure figures as SwiftShip's measured monthly loss. No Android APK is required by the assignment brief.
+Still needed before using real customer data: authenticated ingestion endpoints, persisted reconciliation runs, exception and quarantine review actions, audited disposition actions, reviewed carrier contract and FX data, monitoring/backups, and production build variables for the hosting platform. The dashboard currently reports the synthetic assignment dataset. Do not treat synthetic exposure figures as SwiftShip's measured monthly loss. No Android APK is required by the assignment brief.

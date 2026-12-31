@@ -22,9 +22,8 @@ class SupabaseOverviewRepository implements OverviewRepository {
         );
       }
       return DashboardSummary.fromJson(Map<String, dynamic>.from(response));
-    } on Object {
-      // Keep the public dashboard useful when the optional backend RPC is not
-      // deployed. The UI labels these deterministic synthetic records clearly.
+    } on ConfigurationException {
+      // Keep the local sample available when this build has no Supabase config.
       return DemoOperationalDataset.summary;
     }
   }

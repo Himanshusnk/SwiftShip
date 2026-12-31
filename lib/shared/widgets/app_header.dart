@@ -151,7 +151,7 @@ class _ConnectionPill extends StatelessWidget {
       message: configured
           ? startupFailed
                 ? 'Supabase could not initialize for this build.'
-                : 'Supabase credentials are present. Data access still depends on deployed reporting contracts and RLS.'
+                : 'Supabase is initialized with the public client key. Dashboard data is served by the PostgreSQL reporting function.'
           : 'Provide the Supabase URL and public key at build time.',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
