@@ -31,7 +31,9 @@ void main() {
     await tester.tap(find.text('Exceptions').first);
     await tester.pump();
 
-    expect(find.text('authorized exception queue query'), findsOneWidget);
+    expect(find.text('Exceptions'), findsWidgets);
+    expect(find.text('Exception type'), findsOneWidget);
+    expect(find.text('Financial impact'), findsOneWidget);
   });
 
   testWidgets('top navigation theme menu applies dark mode', (tester) async {

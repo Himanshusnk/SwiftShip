@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/ingestion/presentation/screens/ingestion_screen.dart';
+import '../features/exceptions/presentation/screens/exceptions_screen.dart';
+import '../features/reconciliation/presentation/screens/reconciliation_screen.dart';
 import '../shared/layouts/responsive_layout.dart';
 import '../features/overview/presentation/screens/overview_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
@@ -81,6 +83,10 @@ GoRouter createAppRouter() => GoRouter(
                   ? const SettingsScreen()
                   : module == AppModule.ingestion
                   ? const IngestionScreen()
+                  : module == AppModule.exceptions
+                  ? const ExceptionsScreen()
+                  : module == AppModule.reconciliation
+                  ? const ReconciliationScreen()
                   : ModuleFoundationScreen(module: module),
             ),
           ),
