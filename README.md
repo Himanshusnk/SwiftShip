@@ -9,10 +9,11 @@ Flutter Web dashboard for the SwiftShip forward-deployed engineer assignment. It
   - **Exceptions (`/exceptions`):** Filterable exception queue (type, carrier, customer tier, status) with side-by-side source record inspection.
   - **Reconciliation (`/reconciliation`):** Order-level comparison across ERP, tracking, and billing with carrier, tier, and tracking-status filters plus automatic demo fallback.
   - **Diagnosis (`/diagnosis`):** Plain-English root causes for the top 3 exceptions and 2 ready-to-send emails (carrier dispute notice + customer update) with an automated code-level grounding check and copy-to-clipboard actions.
-- **Protected operator routes (Supabase Auth required via `/login`):**
+  - **Quarantine (`/quarantine`) *(Stretch)*:** Inspect, edit JSON payloads inline, and replay malformed, duplicate, or orphan records directly into PostgreSQL (`replay_quarantine_record`).
+  - **Audit Log (`/audit-log`) *(Stretch)*:** Live append-only history of `Approve Dispute`, `Mark Resolved`, `Escalate`, quarantine replays, and simulated dirty feeds saved in `public.audit_logs`.
+  - **Simulate Dirty Feed *(Stretch)*:** One-click button on Overview pushing a fresh messy batch into PostgreSQL — including a renamed ERP column (`order_ref → external_order_id`), a duplicate webhook (safely ignored), and malformed/orphan rows (safely quarantined).
+- **Protected operator route (Supabase Auth required via `/login`):**
   - **Data Ingestion (`/ingestion`):** Local UTF-8 CSV/JSON file validation and 5-row preview (files never leave the browser until a secured ingestion endpoint is deployed).
-  - **Quarantine (`/quarantine`):** Operator view of held malformed, duplicate, and orphan records with retained payloads.
-  - **Audit Log (`/audit-log`):** Gated placeholder awaiting the append-only audit query contract.
 
 ## Run locally
 

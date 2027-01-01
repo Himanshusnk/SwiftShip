@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/audit_log/presentation/screens/audit_log_screen.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/diagnosis/presentation/screens/diagnosis_screen.dart';
@@ -13,7 +14,6 @@ import '../features/quarantine/presentation/screens/quarantine_screen.dart';
 import '../features/reconciliation/presentation/screens/reconciliation_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../shared/layouts/responsive_layout.dart';
-import '../shared/widgets/module_foundation_screen.dart';
 
 enum AppModule {
   overview(
@@ -51,15 +51,13 @@ enum AppModule {
     'Quarantine',
     '/quarantine',
     Icons.inventory_2_outlined,
-    'Review source rows that could not be safely normalized.',
-    requiresAuth: true,
+    'Edit and replay source rows that could not be safely normalized.',
   ),
   auditLog(
     'Audit Log',
     '/audit-log',
     Icons.history_outlined,
     'Review append-only operational activity and changes.',
-    requiresAuth: true,
   ),
   settings(
     'Settings',
@@ -163,7 +161,7 @@ GoRouter createAppRouter({
                 AppModule.ingestion => const IngestionScreen(),
                 AppModule.quarantine => const QuarantineScreen(),
                 AppModule.settings => const SettingsScreen(),
-                AppModule.auditLog => ModuleFoundationScreen(module: module),
+                AppModule.auditLog => const AuditLogScreen(),
               },
             ),
           ),

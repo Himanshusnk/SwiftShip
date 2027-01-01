@@ -3,9 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/exception_records_dialog.dart';
+import '../../../operations/providers/operations_providers.dart';
+import '../../../reconciliation/providers/reconciliation_providers.dart';
 import '../../domain/dashboard_summary.dart';
 import '../../providers/overview_providers.dart';
 
@@ -20,6 +23,36 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
   String? _carrierFilter;
   String? _tierFilter;
   String? _exceptionFilter;
+  bool _simulating = false;
+
+  Future<void> _simulateDirtyFeed() async {
+    setState(() => _simulating = true);
+    try {
+      final result = await ref
+          .read(operationsRepositoryProvider)
+          .simulateDirtyFeed();
+      ref.invalidate(overviewDashboardProvider);
+      ref.invalidate(reconciliationDashboardProvider);
+      ref.invalidate(quarantineRecordsProvider);
+      ref.invalidate(auditLogsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text(
+            'Batch ${result.batchKey}: normalized ${result.normalizedOrderId} (${result.renamedColumn}), ignored ${result.duplicatesIgnored} duplicate webhook, quarantined ${result.quarantinedCount} malformed/orphan rows.',
+          ),
+        ),
+      );
+    } on AppException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _simulating = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +90,29 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => ref.invalidate(overviewDashboardProvider),
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Refresh'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: _simulating ? null : _simulateDirtyFeed,
+                        icon: _simulating
+                            ? const SizedBox.square(
+                                dimension: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.bolt_outlined, size: 18),
+                        label: const Text('Simulate dirty feed'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            ref.invalidate(overviewDashboardProvider),
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('Refresh'),
+                      ),
+                    ],
                   ),
                 ],
               ),
