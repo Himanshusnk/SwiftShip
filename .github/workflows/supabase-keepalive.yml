@@ -1,0 +1,46 @@
+name: Keep Supabase project active
+
+on:
+  schedule:
+    # Ping every 3 days to prevent free-tier auto-pause after 7 days of inactivity.
+    - cron: '0 6 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping read-only overview_dashboard RPC
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
+            echo "::warning::SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY repository variable is not set; skipping keep-alive ping."
+            exit 0
+          fi
+          if [[ "$SUPABASE_URL" != "https://uciixhxyosxnrqcoiwal.supabase.co" ]]; then
+            echo "::error::SUPABASE_URL does not match the SwiftShip project URL."
+            exit 1
+          fi
+          if [[ "$SUPABASE_PUBLISHABLE_KEY" != sb_publishable_* ]]; then
+            echo "::error::SUPABASE_PUBLISHABLE_KEY must be a public publishable key (sb_publishable_*), never a secret/service-role key."
+            exit 1
+          fi
+          HTTP_CODE=$(curl -sS --retry 2 --retry-delay 5 --max-time 30 \
+            -o /tmp/keepalive_response.json -w "%{http_code}" \
+            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/overview_dashboard" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP status: $HTTP_CODE"
+          if [[ "$HTTP_CODE" -lt 200 || "$HTTP_CODE" -ge 300 ]]; then
+            echo "::error::Supabase keep-alive failed with HTTP $HTTP_CODE. Check if the project is paused or RPC grants changed."
+            cat /tmp/keepalive_response.json
+            exit 1
+          fi
+          echo "Supabase project responded normally."

@@ -1,45 +1,53 @@
 # SwiftShip Control Center
 
-Flutter Web dashboard for the SwiftShip forward-deployed engineer assignment. It provides a public, login-free overview and a reproducible synthetic dataset for the three source systems: ERP orders, carrier tracking, and invoices.
+Flutter Web dashboard for the SwiftShip forward-deployed engineer assignment. It connects ERP orders, carrier tracking webhooks, and billing invoices using a Supabase PostgreSQL backend with row-level security, read-only public reporting RPCs, Supabase Auth for operator routes, and a deterministic local demo mode when build variables are omitted.
+
+## Features
+
+- **Public executive dashboards (no login required):**
+  - **Overview (`/`):** KPIs (total exposure, SLA breach rate, billing overcharges, quarantined records), carrier/tier/exception filters, charts, ranked fixes, and clickable exceptions showing ERP, tracking, and invoice records side by side.
+  - **Exceptions (`/exceptions`):** Filterable exception queue (type, carrier, customer tier, status) with side-by-side source record inspection.
+  - **Reconciliation (`/reconciliation`):** Order-level comparison across ERP, tracking, and billing with carrier, tier, and tracking-status filters plus automatic demo fallback.
+  - **Diagnosis (`/diagnosis`):** Plain-English root causes for the top 3 exceptions and 2 ready-to-send emails (carrier dispute notice + customer update) with an automated code-level grounding check and copy-to-clipboard actions.
+- **Protected operator routes (Supabase Auth required via `/login`):**
+  - **Data Ingestion (`/ingestion`):** Local UTF-8 CSV/JSON file validation and 5-row preview (files never leave the browser until a secured ingestion endpoint is deployed).
+  - **Quarantine (`/quarantine`):** Operator view of held malformed, duplicate, and orphan records with retained payloads.
+  - **Audit Log (`/audit-log`):** Gated placeholder awaiting the append-only audit query contract.
 
 ## Run locally
 
-Install Flutter 3.38 or newer. In PowerShell:
+Requires Flutter `>=3.44.0` (Dart `>=3.12.0`). Copy `.env.example` to `.env` with your public publishable key (`sb_publishable_*`), then run in PowerShell:
 
 ```powershell
 flutter pub get
-$cfg = Get-Content .env | ConvertFrom-StringData
-flutter run -d chrome "--dart-define=SUPABASE_URL=$($cfg.SUPABASE_URL)" "--dart-define=SUPABASE_PUBLISHABLE_KEY=$($cfg.SUPABASE_PUBLISHABLE_KEY)"
+flutter run -d chrome --dart-define-from-file=.env
 ```
 
-The public publishable key is the only Supabase key allowed in the browser. `.env` is ignored by Git. A build without Supabase configuration uses labeled local demo metrics; backend errors from a configured client are shown instead of being silently replaced with sample values.
+Only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are allowed in the browser. Never expose a secret or service-role key. `.env` is ignored by Git. Builds without Supabase variables automatically run in labeled synthetic demo mode.
 
-## Prepare the Supabase demo
+## Supabase status & keep-alive
 
-For a new project, apply the migrations in `supabase/migrations/`, then run these files in order:
+Project `uciixhxyosxnrqcoiwal` (`https://uciixhxyosxnrqcoiwal.supabase.co`) has the schema, idempotent demo seed (`60` orders, `240` tracking events, `60` invoices, `4` quarantined rows), and both read-only RPCs deployed:
 
-1. `supabase/schema.sql`
-2. `supabase/seed_demo.sql`
-3. `supabase/functions.sql`
+- `public.overview_dashboard()` — returns aggregated exposure, carrier/tier breakdowns, ranked opportunities, and critical exception records.
+- `public.reconciliation_dashboard()` — returns order-level ERP/tracking/billing reconciliation totals and variance.
 
-The seed is safe to run again. It creates 60 orders, 240 tracking events, 60 invoices, and four retained quarantine examples. The reporting RPC calculates all financial figures in PostgreSQL and is scoped to the synthetic `SwiftShip Demo` tenant. Base tables remain denied to anonymous users; the read-only dashboard RPC is granted to `anon` and returns only the sample reporting contract.
+All 10 base tables keep Row Level Security enabled with anonymous reads denied (verified HTTP 404 via PostgREST).
 
-The connected project `uciixhxyosxnrqcoiwal` has the schema, demo seed, and dashboard RPC applied. All operational tables keep RLS enabled and deny anonymous table access; the read-only RPC is granted to `anon` and returns the synthetic dashboard contract. The live demo seed is idempotent.
+The follow-up migration (`supabase/migrations/20270101000000_opportunity_descriptions_and_auth_notes.sql`) is applied on the live project to provide clear descriptions for ranked improvement opportunities and a covering index on `public.exceptions(tenant_id, invoice_id)`.
 
-## Verification
+To keep the Supabase free-tier project active and prevent 7-day auto-pausing, `.github/workflows/supabase-keepalive.yml` pings the read-only `overview_dashboard` RPC every 3 days using the repository's `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` Actions variables.
+
+## Deployment & verification
 
 ```powershell
+flutter pub get
+dart format .
 flutter analyze
 flutter test
-flutter build web --release
+flutter build web --release --base-href /SwiftShip/ --dart-define-from-file=.env
 ```
 
-Pushing to `main` runs the GitHub Pages workflow in `.github/workflows/deploy-pages.yml`. The intended public URL is `https://himanshusnk.github.io/SwiftShip/`; GitHub must allow Pages deployments from Actions. The hosted site uses the synthetic fallback unless the public Supabase URL and publishable key are configured as repository Actions variables and the SQL files above have been applied.
+Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy-pages.yml`. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as GitHub repository Actions **variables** (not secrets, since both are compiled into the public web bundle).
 
-The handover, sample root causes, email templates, runbook, and 30-day measures are in [CUSTOMER_HANDOVER.md](CUSTOMER_HANDOVER.md). [ARCHITECTURE.md](ARCHITECTURE.md) documents the app structure and security boundary.
-
-## Assignment scope and limits
-
-Implemented here: the responsive dashboard shell, light/dark/system themes, a deterministic sample reconciliation summary, source-file CSV/JSON preview, an idempotent normalized SQL seed, quarantine sample rows, and a read-only dashboard reporting function.
-
-Still needed before using real customer data: authenticated ingestion endpoints, persisted reconciliation runs, exception and quarantine review actions, audited disposition actions, reviewed carrier contract and FX data, monitoring/backups, and production build variables for the hosting platform. The dashboard currently reports the synthetic assignment dataset. Do not treat synthetic exposure figures as SwiftShip's measured monthly loss. No Android APK is required by the assignment brief.
+See [CUSTOMER_HANDOVER.md](CUSTOMER_HANDOVER.md) for the VP of Operations handover pack and [ARCHITECTURE.md](ARCHITECTURE.md) for the system and security boundary documentation.

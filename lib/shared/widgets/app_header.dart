@@ -1,12 +1,15 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_providers.dart';
 import '../../app/router.dart';
 import '../../app/theme_controller.dart';
 import '../../core/theme/app_colors.dart';
+import '../../features/auth/providers/auth_providers.dart';
+import '../../features/overview/providers/overview_providers.dart';
 
 class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   const AppHeader({required this.module, this.onMenu, super.key});
@@ -21,16 +24,23 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final configured = ref.watch(appConfigurationProvider).isSupabaseConfigured;
     final startupError = ref.watch(supabaseStartupErrorProvider);
+    final overviewState = ref.watch(overviewDashboardProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final user = ref.watch(currentUserProvider);
+    final palette = AppPalette.of(context);
+
+    final isLiveData =
+        configured &&
+        startupError == null &&
+        overviewState.asData?.value.isDemoData == false;
+    final hasDataError = overviewState.hasError;
 
     return Container(
       height: preferredSize.height,
       padding: EdgeInsets.symmetric(horizontal: onMenu == null ? 24 : 12),
       decoration: BoxDecoration(
-        color: AppPalette.of(context).surface,
-        border: Border(
-          bottom: BorderSide(color: AppPalette.of(context).border),
-        ),
+        color: palette.surface,
+        border: Border(bottom: BorderSide(color: palette.border)),
       ),
       child: Row(
         children: [
@@ -65,9 +75,11 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
           _ConnectionPill(
             configured: configured,
             startupFailed: startupError != null,
+            isLiveData: isLiveData,
+            hasDataError: hasDataError,
             compact: onMenu != null,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           PopupMenuButton<ThemeMode>(
             tooltip: 'Theme: ${_themeLabel(themeMode)}',
             initialValue: themeMode,
@@ -95,15 +107,58 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
               child: Icon(_themeIcon(themeMode), size: 20),
             ),
           ),
-          if (onMenu == null)
-            CircleAvatar(
-              radius: 17,
-              backgroundColor: AppPalette.of(context).primarySoft,
-              child: Icon(
-                Icons.person_outline,
-                size: 19,
-                color: AppPalette.of(context).primary,
+          if (user != null)
+            PopupMenuButton<String>(
+              tooltip: 'Account: ${user.email ?? 'Signed in'}',
+              onSelected: (action) {
+                if (action == 'sign_out') {
+                  unawaited(ref.read(authRepositoryProvider).signOut());
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  enabled: false,
+                  child: Text(
+                    user.email ?? 'Operator',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: 'sign_out',
+                  child: Row(
+                    children: [
+                      Icon(Icons.logout, size: 18),
+                      SizedBox(width: 10),
+                      Text('Sign out'),
+                    ],
+                  ),
+                ),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: CircleAvatar(
+                  radius: 17,
+                  backgroundColor: palette.primarySoft,
+                  child: Icon(
+                    Icons.verified_user_outlined,
+                    size: 18,
+                    color: palette.primary,
+                  ),
+                ),
               ),
+            )
+          else if (onMenu == null)
+            TextButton.icon(
+              onPressed: () => context.go(AppModule.loginPath),
+              icon: const Icon(Icons.login, size: 17),
+              label: const Text('Sign in'),
+            )
+          else
+            IconButton(
+              tooltip: 'Sign in',
+              onPressed: () => context.go(AppModule.loginPath),
+              icon: const Icon(Icons.login, size: 20),
             ),
         ],
       ),
@@ -127,32 +182,52 @@ class _ConnectionPill extends StatelessWidget {
   const _ConnectionPill({
     required this.configured,
     required this.startupFailed,
+    required this.isLiveData,
+    required this.hasDataError,
     required this.compact,
   });
 
   final bool configured;
   final bool startupFailed;
+  final bool isLiveData;
+  final bool hasDataError;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final color = !configured
-        ? AppPalette.of(context).textMuted
-        : startupFailed
-        ? AppPalette.of(context).critical
-        : AppPalette.of(context).warning;
-    final label = !configured
-        ? (compact ? 'Setup needed' : 'Backend not configured')
-        : startupFailed
-        ? 'Startup failed'
-        : (compact ? 'Backend ready' : 'Backend configured');
+    final palette = AppPalette.of(context);
+    final Color color;
+    final String label;
+    final String tooltip;
+
+    if (!configured) {
+      color = palette.textMuted;
+      label = compact ? 'Setup needed' : 'Demo mode';
+      tooltip =
+          'Provide SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY at build time for live Supabase data.';
+    } else if (startupFailed) {
+      color = palette.critical;
+      label = 'Startup failed';
+      tooltip = 'Supabase could not initialize for this build.';
+    } else if (isLiveData) {
+      color = palette.success;
+      label = compact ? 'Live' : 'Supabase live';
+      tooltip =
+          'Connected to Supabase. Dashboard metrics are calculated and returned by PostgreSQL.';
+    } else if (hasDataError) {
+      color = palette.critical;
+      label = compact ? 'Error' : 'Database error';
+      tooltip =
+          'Supabase initialized, but the reporting RPC returned an error.';
+    } else {
+      color = palette.warning;
+      label = compact ? 'Connecting' : 'Connecting…';
+      tooltip =
+          'Supabase is initialized with the public publishable key. Waiting for reporting response.';
+    }
 
     return Tooltip(
-      message: configured
-          ? startupFailed
-                ? 'Supabase could not initialize for this build.'
-                : 'Supabase is initialized with the public client key. Dashboard data is served by the PostgreSQL reporting function.'
-          : 'Provide the Supabase URL and public key at build time.',
+      message: tooltip,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(

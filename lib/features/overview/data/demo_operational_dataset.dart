@@ -1,3 +1,4 @@
+import '../../reconciliation/domain/reconciliation_dashboard.dart';
 import '../domain/dashboard_summary.dart';
 
 /// Deterministic synthetic records for an unauthenticated assignment demo.
@@ -193,6 +194,65 @@ abstract final class DemoOperationalDataset {
         ),
       ],
       criticalExceptions: critical.toList(growable: false),
+      asOf: asOf,
+      isDemoData: true,
+    );
+  }
+
+  static ReconciliationDashboard get reconciliation {
+    final records = <ReconciliationRecord>[];
+    num totalBilled = 0;
+    num totalVariance = 0;
+    var varianceCount = 0;
+
+    for (var index = 1; index <= orderCount; index++) {
+      final tier = index % 3 == 0 ? 'Enterprise' : 'Standard';
+      final carrier = switch (index % 3) {
+        0 => 'Northstar',
+        1 => 'Pacific Freight',
+        _ => 'MetroShip',
+      };
+      final unresolved = index % 4 == 0;
+      final contracted = index % 10 == 0
+          ? 62.5
+          : index % 6 == 0
+          ? 55.0
+          : 40.0;
+      final variance = index % 6 == 0 ? 20.0 : 0.0;
+      final billed = contracted + variance;
+      totalBilled += billed;
+      totalVariance += variance;
+      if (variance > 0) varianceCount++;
+
+      records.add(
+        ReconciliationRecord(
+          orderId: 'SS-ORD-${index.toString().padLeft(3, '0')}',
+          carrier: carrier,
+          customerTier: tier,
+          status: unresolved ? 'in_transit' : 'delivered',
+          latestEventAt: asOf.subtract(Duration(hours: unresolved ? 72 : 24)),
+          promisedDeliveryAt: asOf.subtract(const Duration(days: 3)),
+          currencyCode: 'USD',
+          invoiceCurrencyCode: 'USD',
+          invoiceCount: 1,
+          contractedAmount: contracted,
+          billedAmount: billed,
+          billingVariance: variance,
+        ),
+      );
+    }
+
+    return ReconciliationDashboard(
+      currencyCode: 'USD',
+      orderCount: orderCount,
+      trackingLinkedCount: orderCount,
+      trackingEventCount: trackingEventCount,
+      invoiceCount: invoiceCount,
+      unbilledOrderCount: 0,
+      billingVarianceCount: varianceCount,
+      totalBilledAmount: totalBilled,
+      totalBillingVariance: totalVariance,
+      records: List.unmodifiable(records),
       asOf: asOf,
       isDemoData: true,
     );

@@ -15,3 +15,7 @@ final class ConfigurationException extends AppException {
 final class DataAccessException extends AppException {
   const DataAccessException(super.message, {super.cause});
 }
+
+final class AppAuthException extends AppException {
+  const AppAuthException(super.message, {super.cause});
+}

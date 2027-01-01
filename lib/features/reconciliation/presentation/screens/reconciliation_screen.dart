@@ -15,6 +15,7 @@ class ReconciliationScreen extends ConsumerStatefulWidget {
 
 class _ReconciliationScreenState extends ConsumerState<ReconciliationScreen> {
   String? _carrier;
+  String? _tier;
   String? _status;
 
   @override
@@ -71,8 +72,10 @@ class _ReconciliationScreenState extends ConsumerState<ReconciliationScreen> {
                 data: (data) => _Dashboard(
                   data: data,
                   carrier: _carrier,
+                  tier: _tier,
                   status: _status,
                   onCarrier: (v) => setState(() => _carrier = v),
+                  onTier: (v) => setState(() => _tier = v),
                   onStatus: (v) => setState(() => _status = v),
                 ),
               ),
@@ -88,22 +91,28 @@ class _Dashboard extends StatelessWidget {
   const _Dashboard({
     required this.data,
     required this.carrier,
+    required this.tier,
     required this.status,
     required this.onCarrier,
+    required this.onTier,
     required this.onStatus,
   });
   final ReconciliationDashboard data;
   final String? carrier;
+  final String? tier;
   final String? status;
   final ValueChanged<String?> onCarrier;
+  final ValueChanged<String?> onTier;
   final ValueChanged<String?> onStatus;
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final records = data.records
         .where(
           (r) =>
               (carrier == null || r.carrier == carrier) &&
+              (tier == null || r.customerTier == tier) &&
               (status == null || r.status == status),
         )
         .toList();
@@ -111,6 +120,23 @@ class _Dashboard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (data.isDemoData) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: palette.warningSurface,
+              border: Border.all(color: palette.warningBorder),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Showing synthetic demo reconciliation dataset because Supabase environment variables are not configured in this build.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: palette.text),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -124,6 +150,11 @@ class _Dashboard extends StatelessWidget {
             _metric(context, 'Tracking events', '${data.trackingEventCount}'),
             _metric(context, 'Invoices', '${data.invoiceCount}'),
             _metric(context, 'Unbilled orders', '${data.unbilledOrderCount}'),
+            _metric(
+              context,
+              'Total billed',
+              money.format(data.totalBilledAmount),
+            ),
             _metric(
               context,
               'Billing variance',
@@ -146,6 +177,12 @@ class _Dashboard extends StatelessWidget {
                   .toList()
                 ..sort(),
               onCarrier,
+            ),
+            _filter(
+              'Customer tier',
+              tier,
+              data.records.map((r) => r.customerTier).toSet().toList()..sort(),
+              onTier,
             ),
             _filter(
               'Tracking status',

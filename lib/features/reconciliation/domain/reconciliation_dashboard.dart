@@ -13,6 +13,7 @@ class ReconciliationDashboard {
     required this.totalBillingVariance,
     required this.records,
     required this.asOf,
+    this.isDemoData = false,
   });
 
   final String currencyCode;
@@ -26,6 +27,7 @@ class ReconciliationDashboard {
   final num totalBillingVariance;
   final List<ReconciliationRecord> records;
   final DateTime? asOf;
+  final bool isDemoData;
 
   factory ReconciliationDashboard.fromJson(Map<String, dynamic> json) {
     final rawRecords = json['records'];

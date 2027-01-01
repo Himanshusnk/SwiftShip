@@ -1,62 +1,63 @@
-# SwiftShip Control Center — Operations handover
+# SwiftShip Control Center — Operations Handover
 
-**Prepared for:** SwiftShip VP of Operations
+**Prepared for:** SwiftShip VP of Operations  
+**Dataset:** Synthetic assignment demonstration, anchored at 31 Dec 2026 00:00 UTC  
+**Status:** Schema, idempotent seed, and read-only reporting RPCs (`overview_dashboard`, `reconciliation_dashboard`) are deployed and active on Supabase (`uciixhxyosxnrqcoiwal`). All public dashboard views open without login.
 
-**Dataset:** synthetic assignment demonstration, anchored at 31 Dec 2026 00:00 UTC
+## Diagnosis: where the money is going
 
-**Status:** dashboard demo and reproducible SQL are in the repository; apply the SQL to the Supabase project before calling the hosted data live.
+The repeatable dataset connects **60 ERP orders**, **240 carrier tracking events**, **60 invoices** ($2,855 total billed), and **4 quarantined source records**. It deliberately includes a repeated webhook ID (`SS-EVT-001-2`), out-of-order tracking scans, mixed date (`31/12/2026`) and currency (`$USD 1,234.50`) formats, an orphan tracking event (`NO-SUCH-ORDER`), and a duplicate invoice (`DUP-INV-1`). Re-running `supabase/seed_demo.sql` creates zero duplicates.
 
-## What the demonstration shows
+PostgreSQL calculates **$2,200 USD** in sample financial exposure across the batch:
 
-The repeatable sample contains 60 ERP orders, 240 carrier events, 60 invoices, and four quarantined source rows. It deliberately includes a repeated webhook ID, late and out-of-order events, mixed date and currency formats, and an orphan event. Re-running `supabase/seed_demo.sql` uses stable identities and does not add a second copy of the batch.
+| Ranked fix | Monthly opportunity (sample batch) | Exposure by carrier |
+| --- | ---: | --- |
+| 1. Late delivered orders (SLA breaches) | **$1,500** | Northstar: **$1,200** |
+| 2. Stalled shipments (>48h without scan) | **$500** | Pacific Freight: **$500** |
+| 3. Carrier billing overcharges (10 invoices × $20) | **$200** | MetroShip: **$500** |
+| 4. Orphan / malformed records in quarantine | **$0** direct (4 records held) | — |
 
-The reporting function calculates a sample exposure of **$2,200 USD**: $1,500 for late delivered orders, $500 for stalled shipments, and $200 for carrier overcharges. All 60 sample orders are past their promised window at the reporting date. These figures describe only the synthetic batch; they are not a forecast or a measured SwiftShip monthly loss.
+All 60 sample orders are past their promised window at the reporting anchor date (100% SLA breach rate across both Enterprise and Standard tiers). These figures describe the synthetic demonstration batch only and should not be treated as SwiftShip's actual monthly loss.
 
-Three examples from the sample:
+### Top 3 exceptions (exact database values, tied at $70 each)
 
 | Order | Carrier | Evidence | Calculated exposure |
 | --- | --- | --- | ---: |
-| SS-ORD-003 | Northstar | promised 28 Dec 2026 00:00 UTC; delivered 30 Dec 2026 00:00 UTC; invoice SS-INV-003 billed $40 against $40 contracted | $50 SLA impact |
-| SS-ORD-009 | Northstar | promised 28 Dec 2026 00:00 UTC; delivered 30 Dec 2026 00:00 UTC; invoice SS-INV-009 billed $40 against $40 contracted | $50 SLA impact |
-| SS-ORD-012 | Northstar | no event after 28 Dec 2026 00:00 UTC; still in transit after 72 hours. Invoice SS-INV-012 billed $75 against $55 contracted | $50 stalled impact plus $20 billing overcharge |
+| SS-ORD-006 | Northstar | Promised 28 Dec 2026 00:00 UTC; delivered 30 Dec 2026 00:00 UTC (48h late); invoice SS-INV-006 billed **$75** vs **$55** contracted | **$70** ($50 SLA + $20 overcharge) |
+| SS-ORD-012 | Northstar | Latest scan `in_transit` at 28 Dec 2026 00:00 UTC (72h stalled); invoice SS-INV-012 billed **$75** vs **$55** contracted | **$70** ($50 stalled + $20 overcharge) |
+| SS-ORD-018 | Northstar | Promised 28 Dec 2026 00:00 UTC; delivered 30 Dec 2026 00:00 UTC (48h late); invoice SS-INV-018 billed **$75** vs **$55** contracted | **$70** ($50 SLA + $20 overcharge) |
 
-The root cause for SS-ORD-003 and SS-ORD-009 is a late final delivery event after the promised window, with no sample invoice overcharge. SS-ORD-012 has no newer tracking event after its 72-hour-old in-transit scan, so Operations should ask Northstar to confirm the parcel's location. These are generated examples, not carrier-confirmed real-world causes.
+- **SS-ORD-003 (late delivery example):** Promised 28 Dec 2026 00:00 UTC; delivered 30 Dec 2026 00:00 UTC (48h late); invoice SS-INV-003 billed **$40** vs **$40** contracted (**$50** SLA impact).
+- **SS-ORD-006 (overcharge example):** Invoice SS-INV-006 billed **$75** vs **$55** contracted (**$20** overcharge).
 
-For SS-ORD-006, invoice SS-INV-006 is $75 against a $55 contracted rate. The calculated overcharge is $20.
+All root causes and ready-to-send emails are also generated live in the **Diagnosis** screen with an automated check confirming every order ID, invoice ID, and dollar figure matches PostgreSQL.
 
-## Day 1 and next 30 days
+## Day 1 and the next 30 days
 
-**Day 1:** load the approved ERP, carrier, and invoice exports into a restricted staging area. Confirm the carrier/order mappings, contract rates, currency handling, and promise-time timezone with Finance and Operations. Run the sample migration, seed, and reporting function in a non-production Supabase project first. Review quarantined rows before any production write is enabled.
+**Day 1 (works today):** Public dashboards (**Overview**, **Exceptions**, **Reconciliation**, **Diagnosis**) open with no login and show server-calculated exposure, carrier/tier/type filters, side-by-side ERP/tracking/invoice records, and verified email drafts. All operational base tables keep Row Level Security enabled with anonymous reads denied. Protected operator routes (**Data Ingestion**, **Quarantine**, **Audit Log**) require Supabase Auth.
 
-**Weeks 2–4:** SwiftShip IT supplies service credentials, approved source schedules, and least-privilege write access. Operations confirms exception ownership and dispute thresholds. Finance signs off on exchange-rate source and contract-rate effective dates. Then deploy authenticated ingestion, audit logging, and reviewed public aggregates; the browser publishable key must remain read-only.
+**Weeks 2–4 (requires SwiftShip IT & Finance access):** Supply read-only ERP/carrier/billing feed credentials outside Flutter, confirm official rate-card effective dates, exchange-rate source, and promise-time timezone, deploy authenticated server-side ingestion and quarantine replay RPCs, and assign owners for monitoring, backups, and exception disposition thresholds.
 
-## Runbook
+## Operations runbook
 
-**Carrier feed unavailable:** record the carrier and outage start time; preserve the last successful watermark; do not replay partial files as a new batch. Ask the carrier for a bounded time-window export. When service returns, replay with the original event IDs, check duplicate counts, then review the oldest open stalled shipments.
+- **Carrier feed goes down:** Record the carrier name and outage start time, hold the last successful watermark, and never replay partial files as a new batch. Request a bounded time-window export from the carrier. Replay with the original event IDs, confirm zero duplicate inserts, and review the oldest open stalled shipments first.
+- **Quarantined records pile up:** Pause only the affected source batch, keep every raw payload and exact reason code intact, group rows by reason code, and fix mappings at the source. Revalidate a small sample before replaying. Never delete a row just to clear the queue; record operator decisions in the audit log.
 
-**Quarantine grows:** pause only the affected source batch, keep the raw payload and exact reason, group rows by reason code, and correct mappings at the source. Revalidate a small sample before replay. Never delete a row just to clear the queue; record the resolution and operator in the audit log.
+## 30-day KPIs to prove recovery
 
-## 30-day measures
+1. Week-over-week reduction in open SLA breaches and stalled shipments (>48h without scan).
+2. Carrier overcharge dollars recovered (verified by credit memos against invoice IDs).
+3. Duplicate webhook inserts maintained at zero; quarantine backlog age tracked by source.
+4. Percentage of ERP orders and carrier invoices reconciled against an approved contract and currency.
 
-- Reduce open SLA breaches and stalled shipments week over week.
-- Recover carrier overcharges, measured from accepted credits against invoice IDs.
-- Keep duplicate webhook inserts at zero and report quarantine volume and age by source.
-- Track the share of invoices and orders reconciled with a known contract and currency.
+## Ready-to-send emails (verified against database)
 
-## Customer messages for the sample
+**Carrier dispute notice — Northstar**  
+Subject: Dispute of $20 overcharge on invoice SS-INV-006  
 
-**Carrier dispute — Northstar**
+Please review invoice SS-INV-006 for order SS-ORD-006. Our contracted shipping rate is $55 and invoice SS-INV-006 was billed at $75, a $20 difference. Please confirm the applicable rate card or issue a $20 credit.
 
-Subject: Dispute of $20 overcharge on invoice SS-INV-006
+**Customer update — SS-ORD-003**  
+Subject: Delivery update for order SS-ORD-003  
 
-Please review invoice SS-INV-006 for order SS-ORD-006. The sample contract rate is $55 and the invoice is $75, a $20 difference. Please confirm the applicable rate or issue a $20 credit. We have retained the invoice and order references for review.
-
-**Customer update — SS-ORD-003**
-
-Subject: Delivery update for SS-ORD-003
-
-Order SS-ORD-003 was promised for 28 Dec 2026 at 00:00 UTC and the carrier recorded delivery on 30 Dec 2026 at 00:00 UTC, 48 hours after the promise. The sample records show a $40 carrier charge against a $40 contracted amount. We are reviewing the service miss with Northstar and will share the outcome when the carrier responds.
-
-## Known limits and ownership
-
-The assignment records are synthetic. The live Supabase project currently denies anonymous table access, and this repository’s SQL has not been applied there. Do not treat the local fallback or sample figures as live customer reporting. Before a production launch, SwiftShip IT must apply the migration, seed, and `overview_dashboard()` function; review the public response and grants; configure ingestion credentials outside Flutter; and supply monitoring, backup, support, and rollback owners. The dashboard is public and does not require a viewer login.
+Order SS-ORD-003 was promised for 28 Dec 2026 00:00 UTC, and Northstar recorded delivery on 30 Dec 2026 00:00 UTC (48 hours past the promised window). Carrier invoice SS-INV-003 shows $40 against a $40 contracted rate. We are reviewing the service miss with Northstar and will share the outcome once confirmed.

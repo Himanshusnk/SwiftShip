@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/empty_state.dart';
+import '../../../../shared/widgets/exception_records_dialog.dart';
 import '../../domain/dashboard_summary.dart';
 import '../../providers/overview_providers.dart';
 
@@ -95,6 +96,16 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
                         setState(() => _tierFilter = value),
                     onCategoryChanged: (value) =>
                         setState(() => _exceptionFilter = value),
+                    onClear:
+                        (_carrierFilter == null &&
+                            _tierFilter == null &&
+                            _exceptionFilter == null)
+                        ? null
+                        : () => setState(() {
+                            _carrierFilter = null;
+                            _tierFilter = null;
+                            _exceptionFilter = null;
+                          }),
                   ),
                 ),
               ),
@@ -206,6 +217,8 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
                           (value) =>
                               (_carrierFilter == null ||
                                   value.carrier == _carrierFilter) &&
+                              (_tierFilter == null ||
+                                  _exceptionTier(value) == _tierFilter) &&
                               (_exceptionFilter == null ||
                                   value.category == _exceptionFilter),
                         )
@@ -244,6 +257,7 @@ class _DashboardFilters extends StatelessWidget {
     required this.onCarrierChanged,
     required this.onTierChanged,
     required this.onCategoryChanged,
+    this.onClear,
   });
 
   final List<String> carriers;
@@ -255,6 +269,7 @@ class _DashboardFilters extends StatelessWidget {
   final ValueChanged<String?> onCarrierChanged;
   final ValueChanged<String?> onTierChanged;
   final ValueChanged<String?> onCategoryChanged;
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -263,6 +278,7 @@ class _DashboardFilters extends StatelessWidget {
       child: Wrap(
         spacing: 12,
         runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           _filterDropdown(
             'Carrier',
@@ -285,6 +301,12 @@ class _DashboardFilters extends StatelessWidget {
             'All exceptions',
             onCategoryChanged,
           ),
+          if (onClear != null)
+            TextButton.icon(
+              onPressed: onClear,
+              icon: const Icon(Icons.clear, size: 16),
+              label: const Text('Clear'),
+            ),
         ],
       ),
     ),
@@ -353,7 +375,7 @@ class _DataNotice extends StatelessWidget {
             loading
                 ? 'Loading the database reporting summary…'
                 : demo
-                ? 'Showing deterministic assignment demo data: 60 orders, 240 tracking events, 60 invoices, and 4 quarantined source rows. Live Supabase reporting is not available yet.'
+                ? 'Showing deterministic assignment demo data: 60 orders, 240 tracking events, 60 invoices, and 4 quarantined source rows. Provide Supabase build variables to connect live reporting.'
                 : 'No authorized dashboard data is available. Check Supabase configuration, the overview_dashboard RPC, and its anonymous read policy.',
             style: Theme.of(
               context,
@@ -801,7 +823,11 @@ class _CriticalExceptionList extends StatelessWidget {
         for (final exception in values)
           InkWell(
             borderRadius: BorderRadius.circular(7),
-            onTap: () => _showExceptionRecords(context, exception),
+            onTap: () => showExceptionRecordsDialog(
+              context,
+              exception,
+              currencyCode: currencyCode,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 9),
               child: Row(
@@ -854,113 +880,11 @@ class _CriticalExceptionList extends StatelessWidget {
   }
 }
 
-Future<void> _showExceptionRecords(
-  BuildContext context,
-  CriticalExceptionSummary exception,
-) => showDialog<void>(
-  context: context,
-  builder: (context) {
-    final records = exception.recordDetails;
-    return AlertDialog(
-      title: Text(
-        '${exception.category}: ${exception.orderId ?? exception.exceptionId}',
-      ),
-      content: SizedBox(
-        width: 680,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Calculated exposure: ${_money(exception.financialImpact, 'USD')}',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  SizedBox(
-                    width: 205,
-                    child: _ExceptionSourceCard(
-                      title: 'ERP order',
-                      values: records['erp'],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 205,
-                    child: _ExceptionSourceCard(
-                      title: 'Carrier tracking',
-                      values: records['tracking'],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 205,
-                    child: _ExceptionSourceCard(
-                      title: 'Invoice',
-                      values: records['invoice'],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 205,
-                    child: _ExceptionSourceCard(
-                      title: 'Quarantined source row',
-                      values: records['source_record'],
-                    ),
-                  ),
-                ],
-              ),
-              if (records.isEmpty)
-                const Text(
-                  'Source record details are unavailable for this row.',
-                ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
-      ],
-    );
-  },
-);
-
-class _ExceptionSourceCard extends StatelessWidget {
-  const _ExceptionSourceCard({required this.title, required this.values});
-
-  final String title;
-  final Object? values;
-
-  @override
-  Widget build(BuildContext context) {
-    final record = values;
-    if (record is! Map || record.isEmpty) return const SizedBox.shrink();
-    final entries = Map<String, dynamic>.from(record).entries;
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 6),
-            for (final entry in entries)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Text(
-                  '${entry.key.replaceAll('_', ' ')}: ${entry.value}',
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+String? _exceptionTier(CriticalExceptionSummary exception) {
+  final erp = exception.recordDetails['erp'];
+  if (erp is! Map) return null;
+  final tier = erp['customer_tier'];
+  return tier is String ? tier : null;
 }
 
 class _StateChip extends StatelessWidget {

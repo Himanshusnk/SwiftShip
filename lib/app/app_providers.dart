@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/environment.dart';
 import '../data/datasources/supabase_datasource.dart';
+import '../features/auth/providers/auth_providers.dart';
 import 'router.dart';
 
 final supabaseStartupErrorProvider = Provider<Object?>((ref) => null);
@@ -41,7 +42,17 @@ final supabaseDatasourceProvider = Provider<SupabaseDatasource>(
 );
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final router = createAppRouter();
-  ref.onDispose(router.dispose);
+  final authRepository = ref.watch(authRepositoryProvider);
+  final refreshListenable = GoRouterRefreshStream(
+    authRepository.onAuthStateChange,
+  );
+  final router = createAppRouter(
+    authRepository: authRepository,
+    refreshListenable: refreshListenable,
+  );
+  ref.onDispose(() {
+    router.dispose();
+    refreshListenable.dispose();
+  });
   return router;
 });
